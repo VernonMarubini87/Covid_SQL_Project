@@ -1,102 +1,72 @@
-**COVID 19 Data Exploration in SQL**
+# 🦠 COVID-19 Data Exploration in SQL: South Africa vs the World
 
-**Project Overview**
-This project explores global COVID 19 data using SQL to uncover key insights about infections, deaths, and vaccination progress across countries and continents. The analysis focuses on identifying trends, calculating critical metrics, and preparing data suitable for visualization tools such as Power BI or Tableau.
-The dataset contains daily records of COVID 19 cases, deaths, population figures, and vaccination statistics.
+SQL analysis of the full pandemic (January 2020 – August 2024) using Our World in Data's COVID dataset. It compares South Africa with Africa, upper-middle-income countries and the world, and fixes several common errors in the well-known tutorial queries.
 
+**Skills:** joins · CTEs · temp tables · window functions · aggregates · views · type casting · data-quality checks
 
-**Objectives**
-•	Analyze total cases and deaths over time
-•	Compare infection rates relative to population size
-•	Identify countries with the highest infection and death counts
-•	Evaluate global trends in new cases and deaths
-•	Measure vaccination progress using rolling totals
-•	Prepare clean datasets for dashboards and reporting
+## Key findings
 
+**South Africa was hit harder than most of the world**
 
-**Dataset Description**
-Two primary tables were used:
+| | South Africa | Upper-middle-income countries | World | Africa |
+|---|---|---|---|---|
+| Reported deaths per million | **1,713** | 1,118 | 885 | 182 |
+| Case fatality rate (deaths ÷ reported cases) | **2.5%** | 1.1% | 0.9% | 2.0% |
+| Population fully vaccinated | **35%** | 79% | 65% | 32% |
 
-1. CovidDeaths
-Contains information about:
-•	Location (country/region)
-•	Date
-•	Total cases and new cases
-•	Total deaths and new deaths
-•	Population
-•	Continent
+- South Africa's death rate per million was **almost double the world's**, and **2nd highest of 50 African countries** with 1 million+ people (after Tunisia).
+- Only **35% of South Africans were fully vaccinated**, about half the world level (65%).
+- The high case fatality rate partly reflects testing: when only the sickest people are tested, reported cases undercount infections more than deaths.
 
-2. CovidVaccinations
-Contains vaccination data including:
-•	Location
-•	Date
-•	New vaccinations administered
+![South Africa vs world](figures/south_africa_vs_world.png)
 
+**Four waves, and Omicron was far less deadly**
 
-**Key Analyses & Findings**
-**Infection vs Death Analysis**
-Calculated the percentage of deaths among confirmed cases to understand the severity of outbreaks in different countries.
-Insight: Countries experienced varying fatality rates, influenced by healthcare capacity, reporting standards, and demographic factors.
+- **Deadliest month: January 2021**, in the Beta wave, with 17,430 reported deaths.
+- **Omicron's peak month (December 2021)** had about as many reported cases as Beta's (449,000 vs 454,000). Even Omicron's deadliest month (February 2022, 4,286) had **four times fewer deaths** than Beta's peak.
 
+![South Africa waves](figures/south_africa_waves.png)
 
-**Infection Rate vs Population**
-Measured how much of each country’s population was infected over time.
-Insight: Smaller countries often showed higher infection percentages even when absolute case numbers were lower.
+**Global picture**
 
+- **776 million reported cases and 7.1 million reported deaths** worldwide, a 0.9% case fatality rate.
+- **Peru** had the highest death rate of any country with 1 million+ people (6,490 per million). **South America** was the hardest-hit continent (3,104 per million).
+- Africa's very low reported figures (0.9% of people infected, 182 deaths per million) point to limited testing and reporting more than to fewer infections.
 
-**Countries with Highest Infection Rates**
-Identified countries where the largest share of the population was infected.
-Insight: Several countries reached infection levels affecting a significant portion of their populations.
+## Data-quality issue found
 
+The usual tutorial method adds up daily doses (`new_vaccinations`) with a rolling window. **For South Africa this captures only 48% of doses actually given** (20.0 million against 41.8 million reported), because daily figures are missing on many days. For the world it captures 99.9%. The analysis therefore uses the reported cumulative columns for vaccination rates (query 10).
 
-**Countries with Highest Death Counts**
-Ranked countries by total reported COVID 19 deaths.
-Insight: Larger populations tended to have higher total deaths, highlighting the importance of analyzing per capita metrics.
+## Errors fixed in the original queries
 
+| Problem | Fix |
+|---|---|
+| "Rolling" vaccinations used `PARTITION BY location, date` with no `ORDER BY`, so they never rolled | `PARTITION BY location ORDER BY date` |
+| `CONVERT(int, …)` overflows above 2.1 billion doses (India, China) | `BIGINT` |
+| "Continent with highest death count" used `MAX(total_deaths)`, returning the worst *country* in each continent | Each country's latest total, then summed per continent |
+| Division of integer or text columns can return 0 | Cast to `FLOAT` and use `NULLIF` to avoid dividing by zero |
+| "Deaths per population" ranked raw death counts | Deaths per million added |
 
-**Global Trends Over Time**
-Aggregated daily global new cases and deaths to observe pandemic waves.
-Insight: Distinct surges occurred at different periods, reflecting variants, policy changes, and vaccination rollouts.
+## Files
 
+```
+├── covid_analysis_sqlserver.sql   # SQL Server (T-SQL) version: joins, CTE, temp table, view
+├── covid_analysis.sql             # the same analysis for DuckDB, labelled query by query
+├── run_analysis.py                # runs covid_analysis.sql and saves results + charts
+├── results/                       # output of every query as CSV (ready for Tableau or Power BI)
+└── figures/                       # charts used in this README
+```
 
-**Vaccination Progress Analysis**
-Joined death and vaccination tables to compute rolling totals of vaccinations per country.
-A window function was used to calculate cumulative vaccinations over time.
-Insight: Vaccination uptake varied significantly between countries, with some achieving rapid coverage while others lagged.
+## Run it
 
+1. Download `owid-covid-data.csv` from [Our World in Data](https://github.com/owid/covid-19-data/tree/master/public/data) into a `data/` folder. At about 98 MB, it's too large to keep in this repo.
+2. Run:
 
-**Technical Approach**
-Key SQL techniques used in this project include:
-•	Joins (combining deaths and vaccination data)
-•	Aggregate functions (SUM, MAX)
-•	Window functions for running totals
-•	Common Table Expressions (CTEs)
-•	Temporary tables
-•	Views for reusable analysis datasets
-•	Data filtering and ordering
-•	Percentage calculations
+```bash
+pip install -r requirements.txt
+python run_analysis.py
+```
 
+**Data:** [Our World in Data COVID-19 dataset](https://ourworldindata.org/coronavirus) (CC BY 4.0). All figures are *reported* cases and deaths, which undercount the true toll, especially where testing was limited.
 
-**Example Metrics Produced**
-•	Death Percentage = Total Deaths / Total Cases × 100
-•	Infection Rate = Total Cases / Population × 100
-•	Vaccination Coverage = Rolling Vaccinations / Population × 100
-
-
-**Data Preparation**
-A SQL view was created to store vaccination progress by country and date. 
-
-
-**Tools & Technologies**
-•	Microsoft SQL Server (T SQL)
-•	Relational databases
-•	Data analysis techniques
-
-
-**Conclusion**
-This project demonstrates how SQL can be used to transform raw pandemic data into meaningful insights. By combining multiple analytical techniques, the analysis highlights global patterns in infections, mortality, and vaccination efforts.
-
-
-**Author**
-Vernon Marubini
-Data Analyst
+**Author:** Vernon Marubini · [Portfolio](https://vernonmarubini87.github.io) · [LinkedIn](https://www.linkedin.com/in/vernon-marubini-04321a20/)
